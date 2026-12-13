@@ -39,7 +39,7 @@ flowchart TD
 | Registry | registry:2 |
 | Мониторинг | kube-prometheus-stack 93.2.2 |
 | Приложение | 7 Java-сервисов, PostgreSQL, RabbitMQ |
-| Тесты | newman/Postman |
+| Тесты | newman/Postman, e2e-интеграция |
 
 ## Результаты
 
@@ -50,6 +50,7 @@ flowchart TD
 - cert-manager выпускает wildcard TLS-сертификат.
 - Prometheus Operator собирает метрики кластера и приложения.
 - newman: 5 запросов, 5 проверок, 0 ошибок.
+- Коллекция Postman — это end-to-end интеграционный набор: аутентификация, каталог отелей, бронирование и лояльность.
 
 ## Структура репозитория
 
@@ -110,7 +111,7 @@ make cluster     # подготовка узлов и HA k3s
 make platform    # MetalLB, ingress-nginx, cert-manager, registry, мониторинг
 make images      # сборка и push семи образов приложения
 make apps        # манифесты приложения и wildcard-сертификат
-make test        # smoke-тесты newman
+make test        # интеграционные тесты newman
 ```
 
 `make hypervisor` спрашивает пароль sudo. Полная последовательность также доступна как:
@@ -150,7 +151,7 @@ make reset
 - Локальный Docker registry, скрипты сборки образов и конфигурация registry для containerd.
 - Wildcard-сертификат cert-manager через DNS-01 и acme-dns.
 - kube-prometheus-stack для метрик кластера и приложения.
-- Smoke-тесты newman и подробный отчёт о сборке.
+- Интеграционные e2e-тесты newman и подробный отчёт о сборке.
 
 ## Проблемы и решения
 

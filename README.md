@@ -39,7 +39,7 @@ The cluster uses three `server` nodes with embedded etcd. Traefik and ServiceLB 
 | Registry | registry:2 |
 | Monitoring | kube-prometheus-stack 93.2.2 |
 | Application | 7 Java services, PostgreSQL, RabbitMQ |
-| Tests | newman/Postman |
+| Tests | newman/Postman end-to-end integration |
 
 ## Results
 
@@ -50,6 +50,7 @@ The cluster uses three `server` nodes with embedded etcd. Traefik and ServiceLB 
 - cert-manager issues a wildcard TLS certificate.
 - Prometheus Operator collects cluster and application metrics.
 - newman: 5 requests, 5 assertions, 0 failures.
+- The Postman collection is an end-to-end integration suite: authentication, hotel catalogue, booking and loyalty.
 
 ## Repository layout
 
@@ -110,7 +111,7 @@ make cluster     # node preparation and HA k3s
 make platform    # MetalLB, ingress-nginx, cert-manager, registry, monitoring
 make images      # build and push seven application images
 make apps        # application manifests and wildcard certificate
-make test        # newman smoke tests
+make test        # newman integration tests
 ```
 
 `make hypervisor` asks for the sudo password. The full sequence is also available as:
@@ -150,7 +151,7 @@ make reset
 - Local Docker registry, image build scripts and containerd registry configuration.
 - cert-manager wildcard certificate through DNS-01 and acme-dns.
 - kube-prometheus-stack for cluster and application metrics.
-- newman smoke tests and a detailed build report.
+- newman end-to-end integration tests and a detailed build report.
 
 ## Problems and solutions
 
