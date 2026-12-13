@@ -1,0 +1,49 @@
+---
+- name: Check k3s binary
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_bin
+
+- name: Download k3s installer
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /tmp/k3s-install.sh
+    mode: "0755"
+    timeout: 60
+  when: k3s_force or not k3s_bin.stat.exists
+
+- name: Install first server with embedded etcd
+  ansible.builtin.command:
+    argv: [/bin/sh, /tmp/k3s-install.sh]
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    INSTALL_K3S_EXEC: >-
+      server --cluster-init
+      --disable={{ k3s_disable }}
+      --node-ip={{ ansible_host }}
+      --advertise-address={{ ansible_host }}
+      --write-kubeconfig-mode=644
+      --token={{ k3s_token }}
+  args:
+    creates: "{{ omit if k3s_force else '/usr/local/bin/k3s' }}"
+  when: k3s_force or not k3s_bin.stat.exists
+  no_log: true
+
+- name: Wait for k3s API on first server
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: "{{ k3s_api_port }}"
+    timeout: 300
+  delegate_to: do11-hypervisor
+  become: false
+
+- name: Wait for node registration
+  ansible.builtin.command:
+    argv: [kubectl, get, node, "{{ inventory_hostname }}"]
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: node_ready
+  retries: 30
+  delay: 10
+  until: node_ready.rc == 0
+  changed_when: false

@@ -1,0 +1,6 @@
+---
+- name: Write containerd registry mirror
+  ansible.builtin.template:
+    src: registries.yaml.j2
+    dest: "{{ k3s_registries_config }}"
+    mode: "0644"

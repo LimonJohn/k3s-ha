@@ -1,0 +1,10 @@
+---
+- name: Assert target is Ubuntu 26.04
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version == "26.04"
+    success_msg: "Ubuntu {{ ansible_facts.distribution_version }} — ок"
+    fail_msg: >-
+      Ожидалась Ubuntu 26.04, получено
+      {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}

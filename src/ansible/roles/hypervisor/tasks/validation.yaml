@@ -1,0 +1,15 @@
+---
+- name: Assert target is Ubuntu 26.04
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version == "26.04"
+    success_msg: "Ubuntu {{ ansible_facts.distribution_version }} — ок"
+    fail_msg: >-
+      Ожидалась Ubuntu 26.04, получено
+      {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600

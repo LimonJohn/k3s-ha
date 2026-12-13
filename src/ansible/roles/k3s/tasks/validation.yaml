@@ -1,0 +1,10 @@
+---
+- name: Assert first server is in inventory
+  ansible.builtin.assert:
+    that: k3s_first_server in groups['k3s_cluster']
+    fail_msg: "{{ k3s_first_server }} отсутствует в группе k3s_cluster"
+
+- name: Assert k3s version is pinned
+  ansible.builtin.assert:
+    that: k3s_version | length > 0
+    fail_msg: "k3s_version не задан"

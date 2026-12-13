@@ -1,0 +1,10 @@
+---
+- name: Delete local registry
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - delete
+      - -k
+      - "{{ k8s_root }}/infra/registry"
+      - --ignore-not-found
+  changed_when: true

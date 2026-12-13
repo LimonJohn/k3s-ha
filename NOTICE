@@ -1,0 +1,8 @@
+Third-party materials
+=====================
+
+The application skeleton in `src/services` and the Postman collection
+`src/application_tests.postman_collection.json` were provided by School 21
+for the DO11 assignment. They are included for runnability and demonstration
+only and are not covered by the MIT license for the original code in this
+repository.

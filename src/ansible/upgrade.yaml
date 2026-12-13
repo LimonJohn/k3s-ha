@@ -1,0 +1,36 @@
+---
+# Апгрейд версий: меняй значения в group_vars/all.yml и запускай.
+# k3s переустанавливается с k3s_force=true, helm-релизы обновляются
+# тем же helm upgrade --install (идемпотентно, берёт новую версию из vars).
+- name: k3s upgrade
+  hosts: k3s_cluster
+  become: true
+  gather_facts: true
+  serial: 1
+  vars:
+    k3s_force: true
+  roles:
+    - k3s
+  tags: [k3s]
+
+- name: Kubeconfig refresh
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  tasks:
+    - name: Refresh kubeconfig
+      ansible.builtin.include_role:
+        name: k3s
+        tasks_from: kubeconfig
+  tags: [k3s]
+
+- name: Platform upgrade
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  roles:
+    - metallb
+    - ingress_nginx
+    - cert_manager
+    - monitoring
+  tags: [platform]

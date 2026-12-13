@@ -1,0 +1,34 @@
+---
+- name: Add prometheus-community helm repository
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - add
+      - prometheus-community
+      - https://prometheus-community.github.io/helm-charts
+  register: repo_add
+  failed_when:
+    - repo_add.rc != 0
+    - '"already exists" not in repo_add.stderr'
+  changed_when: repo_add.rc == 0
+
+- name: Install Prometheus Operator
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - kube-prometheus-stack
+      - prometheus-community/kube-prometheus-stack
+      - --namespace
+      - "{{ monitoring_namespace }}"
+      - --create-namespace
+      - --version
+      - "{{ kube_prometheus_stack_chart_version }}"
+      - --values
+      - "{{ k8s_root }}/infra/monitoring/values.yaml"
+      - --wait
+      - --timeout
+      - "{{ helm_timeout }}"
+  changed_when: true

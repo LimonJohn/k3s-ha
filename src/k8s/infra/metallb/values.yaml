@@ -1,0 +1,36 @@
+# MetalLB 0.16.2. L2-режим, BGP не нужен.
+# На 2 vCPU пробы с timeout=1s не успевают, из-за чего speaker/controller
+# перезапускаются и зацикливают memberlist. Увеличиваем таймауты.
+speaker:
+  frr:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  livenessProbe:
+    failureThreshold: 6
+    periodSeconds: 20
+    timeoutSeconds: 10
+  readinessProbe:
+    failureThreshold: 6
+    periodSeconds: 20
+    timeoutSeconds: 10
+
+controller:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  livenessProbe:
+    failureThreshold: 6
+    periodSeconds: 20
+    timeoutSeconds: 10
+  readinessProbe:
+    failureThreshold: 6
+    periodSeconds: 20
+    timeoutSeconds: 10

@@ -1,0 +1,29 @@
+---
+- name: Check k3s binary
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_bin
+
+- name: Download k3s installer
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /tmp/k3s-install.sh
+    mode: "0755"
+    timeout: 60
+  when: k3s_force or not k3s_bin.stat.exists
+
+- name: Join cluster as server
+  ansible.builtin.command:
+    argv: [/bin/sh, /tmp/k3s-install.sh]
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    INSTALL_K3S_EXEC: >-
+      server
+      --server=https://{{ hostvars[k3s_first_server].ansible_host }}:{{ k3s_api_port }}
+      --token={{ k3s_token }}
+      --node-ip={{ ansible_host }}
+      --disable={{ k3s_disable }}
+  args:
+    creates: "{{ omit if k3s_force else '/usr/local/bin/k3s' }}"
+  when: k3s_force or not k3s_bin.stat.exists
+  no_log: true

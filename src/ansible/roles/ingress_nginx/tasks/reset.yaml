@@ -1,0 +1,6 @@
+---
+- name: Uninstall ingress-nginx
+  ansible.builtin.command:
+    argv: [helm, uninstall, ingress-nginx, --namespace, "{{ ingress_nginx_namespace }}"]
+  changed_when: true
+  failed_when: false

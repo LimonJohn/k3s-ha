@@ -1,0 +1,9 @@
+---
+app_services:
+  - session-service
+  - hotel-service
+  - booking-service
+  - payment-service
+  - loyalty-service
+  - report-service
+  - gateway-service

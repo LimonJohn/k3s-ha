@@ -1,0 +1,18 @@
+---
+- name: Deploy local registry
+  ansible.builtin.command:
+    argv: [kubectl, apply, -k, "{{ k8s_root }}/infra/registry"]
+  register: registry_apply
+  changed_when: "'configured' in registry_apply.stdout or 'created' in registry_apply.stdout"
+
+- name: Wait for registry rollout
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - rollout
+      - status
+      - deployment/registry
+      - --namespace
+      - "{{ registry_namespace }}"
+      - --timeout=180s
+  changed_when: false

@@ -1,0 +1,40 @@
+---
+- name: Add MetalLB helm repository
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - add
+      - metallb
+      - https://metallb.github.io/metallb
+  register: repo_add
+  failed_when:
+    - repo_add.rc != 0
+    - '"already exists" not in repo_add.stderr'
+  changed_when: repo_add.rc == 0
+
+- name: Install MetalLB
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - metallb
+      - metallb/metallb
+      - --namespace
+      - "{{ metallb_namespace }}"
+      - --create-namespace
+      - --version
+      - "{{ metallb_chart_version }}"
+      - --values
+      - "{{ k8s_root }}/infra/metallb/values.yaml"
+      - --wait
+      - --timeout
+      - "{{ helm_timeout }}"
+  changed_when: true
+
+- name: Apply MetalLB address pool
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, "{{ k8s_root }}/infra/metallb/pool.yaml"]
+  register: metallb_pool
+  changed_when: "'configured' in metallb_pool.stdout or 'created' in metallb_pool.stdout"

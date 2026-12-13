@@ -1,0 +1,32 @@
+# ingress-nginx 4.15.1. Service получает адрес из MetalLB.
+controller:
+  replicaCount: 1
+  ingressClassResource:
+    name: nginx
+    enabled: true
+    default: true
+  admissionWebhooks:
+    enabled: true
+  # Ubuntu 26.04 применяет cri-containerd.apparmor.d, который запрещает
+  # nginx master сигналить worker'ам при reload. Для контроллера снимаем профиль.
+  containerSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+  service:
+    type: LoadBalancer
+  metrics:
+    enabled: true
+  config:
+    proxy-body-size: "16m"
+    use-forwarded-headers: "true"
+    # Бронирование на 61 день последовательно ходит в payment-service
+    # и не укладывается в дефолтные 60 секунд.
+    proxy-read-timeout: "300"
+    proxy-send-timeout: "300"
+    proxy-connect-timeout: "30"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 256Mi

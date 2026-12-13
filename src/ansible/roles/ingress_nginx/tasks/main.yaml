@@ -1,0 +1,34 @@
+---
+- name: Add ingress-nginx helm repository
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - add
+      - ingress-nginx
+      - https://kubernetes.github.io/ingress-nginx
+  register: repo_add
+  failed_when:
+    - repo_add.rc != 0
+    - '"already exists" not in repo_add.stderr'
+  changed_when: repo_add.rc == 0
+
+- name: Install ingress-nginx
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - ingress-nginx
+      - ingress-nginx/ingress-nginx
+      - --namespace
+      - "{{ ingress_nginx_namespace }}"
+      - --create-namespace
+      - --version
+      - "{{ ingress_nginx_chart_version }}"
+      - --values
+      - "{{ k8s_root }}/infra/ingress-nginx/values.yaml"
+      - --wait
+      - --timeout
+      - "{{ helm_timeout }}"
+  changed_when: true

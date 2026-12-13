@@ -1,0 +1,76 @@
+---
+# Версии зафиксированы в одном месте. Playbooks только читают переменные.
+
+# --- Toolchain ---
+k3s_version: "v1.37.2+k3s1"
+kubectl_version: "v1.37.2"
+helm_version: "v3.22.1"
+tofu_version: "1.13.9"
+newman_version: "6.2.1"
+
+# --- Кластер ---
+k3s_token: "CHANGE_ME"
+k3s_first_server: k3s-1
+k3s_api_port: 6443
+k3s_disable: "traefik,servicelb"
+k3s_cluster_cidr: "10.42.0.0/16"
+k3s_service_cidr: "10.43.0.0/16"
+k3s_registries_config: /etc/rancher/k3s/registries.yaml
+k3s_registry_endpoint: "192.168.123.11:30500"
+
+# --- Пути на гипервизоре ---
+do11_root: "/home/nekou/DO11"
+kubeconfig_path: "/home/nekou/.kube/config"
+kubectl_bin_path: /usr/local/bin/kubectl
+helm_bin_path: /usr/local/bin/helm
+tofu_bin_path: /usr/local/bin/tofu
+
+# --- Домен и TLS ---
+app_domain: "do11.realmi.jumpingcrab.com"
+wildcard_domain: "*.realmi.jumpingcrab.com"
+acme_email: "admin@realmi.jumpingcrab.com"
+acme_dns_host: "https://auth.acme-dns.io"
+
+# --- Пакеты ---
+k3s_node_packages:
+  - curl
+  - ca-certificates
+  - jq
+  - socat
+  - conntrack
+
+hypervisor_packages:
+  - qemu-system-x86
+  - libvirt-daemon-system
+  - libvirt-clients
+  - virtinst
+  - genisoimage
+  - cloud-image-utils
+  - python3-libvirt
+  - unzip
+  - jq
+  - curl
+  - socat
+  - docker.io
+  - docker-buildx
+  - nodejs
+  - npm
+
+# --- Пути на гипервизоре ---
+repo_root: "{{ do11_root }}/src"
+k8s_root: "{{ repo_root }}/k8s"
+helm_timeout: 15m
+
+# --- Helm chart versions ---
+metallb_chart_version: "0.16.2"
+metallb_namespace: metallb-system
+ingress_nginx_chart_version: "4.15.1"
+ingress_nginx_namespace: ingress-nginx
+cert_manager_chart_version: "v1.21.3"
+cert_manager_namespace: cert-manager
+kube_prometheus_stack_chart_version: "93.2.2"
+monitoring_namespace: monitoring
+registry_namespace: registry
+
+# --- k3s ---
+k3s_force: false

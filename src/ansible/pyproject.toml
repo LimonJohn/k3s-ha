@@ -1,0 +1,14 @@
+[project]
+name = "do11-ansible"
+version = "0.1.0"
+description = "DO11 Advanced Kubernetes: Ansible toolchain pinned via uv"
+requires-python = ">=3.12"
+dependencies = [
+  "ansible-core==2.20.1",
+]
+
+[dependency-groups]
+dev = [
+  "ansible-lint==26.10.1",
+  "yamllint==1.38.0",
+]

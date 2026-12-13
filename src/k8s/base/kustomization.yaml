@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - postgres/initdb-configmap.yaml
+  - postgres/pv.yaml
+  - postgres/pvc.yaml
+  - postgres/service.yaml
+  - postgres/statefulset.yaml
+  - rabbitmq/service.yaml
+  - rabbitmq/statefulset.yaml
+  - session/deployment.yaml
+  - session/service.yaml
+  - hotel/deployment.yaml
+  - hotel/service.yaml
+  - booking/deployment.yaml
+  - booking/service.yaml
+  - payment/deployment.yaml
+  - payment/service.yaml
+  - loyalty/deployment.yaml
+  - loyalty/service.yaml
+  - report/deployment.yaml
+  - report/service.yaml
+  - gateway/deployment.yaml
+  - gateway/service.yaml
+  - certificate.yaml
+  - ingress.yaml

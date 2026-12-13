@@ -1,0 +1,23 @@
+#cloud-config
+hostname: ${hostname}
+fqdn: ${hostname}.do11.local
+manage_etc_hosts: true
+timezone: Etc/UTC
+ssh_pwauth: false
+disable_root: true
+package_update: false
+package_upgrade: false
+
+users:
+  - default
+  - name: ${ansible_user}
+    gecos: Ansible
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+runcmd:
+  - [systemctl, enable, --now, ssh]

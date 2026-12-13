@@ -1,0 +1,114 @@
+---
+- name: Read registry catalog
+  ansible.builtin.uri:
+    url: "http://{{ k3s_registry_endpoint }}/v2/_catalog"
+    return_content: true
+  register: registry_catalog
+  retries: 12
+  delay: 5
+  until: registry_catalog.status == 200
+
+- name: Assert all service images are pushed
+  ansible.builtin.assert:
+    that:
+      - item in (registry_catalog.content | from_json).repositories
+    fail_msg: "В registry нет {{ item }}. Запусти сборку образов."
+  loop: "{{ app_services }}"
+
+- name: Apply application manifests
+  ansible.builtin.command:
+    argv: [kubectl, apply, -k, "{{ k8s_root }}/overlays/do11"]
+  register: app_apply
+  changed_when: "'configured' in app_apply.stdout or 'created' in app_apply.stdout"
+
+- name: Wait for PostgreSQL
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - rollout
+      - status
+      - statefulset/postgres
+      - --namespace
+      - app
+      - --timeout=600s
+  changed_when: false
+
+- name: Wait for RabbitMQ
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - rollout
+      - status
+      - statefulset/rabbitmq
+      - --namespace
+      - app
+      - --timeout=600s
+  changed_when: false
+
+- name: Wait for application deployments
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - rollout
+      - status
+      - "deployment/{{ item }}"
+      - --namespace
+      - app
+      - --timeout=600s
+  loop: "{{ app_services }}"
+  changed_when: false
+
+# Балансы loyalty: одна строка на пользователя. Удаляем возможные дубли
+# от параллельных/оборванных прогонов и закрепляем инвариант уникальным
+# индексом. Сервисный код не меняется.
+- name: Normalize loyalty balances
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - exec
+      - -n
+      - app
+      - postgres-0
+      - --
+      - psql
+      - -U
+      - postgres
+      - -d
+      - balances_db
+      - -c
+      - >-
+        delete from balances a using balances b
+        where a.user_uid = b.user_uid and a.loyalty_id > b.loyalty_id;
+        create unique index if not exists balances_user_uid_key
+        on balances(user_uid);
+  changed_when: false
+
+- name: Wait for wildcard certificate
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - wait
+      - certificate/wildcard-realmi
+      - --namespace
+      - app
+      - --for=condition=Ready
+      - --timeout=600s
+  changed_when: false
+
+- name: Read certificate status
+  ansible.builtin.command:
+    argv: [kubectl, get, certificate, wildcard-realmi, -n, app, -o, wide]
+  register: cert_out
+  changed_when: false
+
+- name: Read ingress
+  ansible.builtin.command:
+    argv: [kubectl, get, ingress, -n, app, -o, wide]
+  register: ingress_out
+  changed_when: false
+
+- name: Show application state
+  ansible.builtin.debug:
+    msg:
+      - "{{ cert_out.stdout }}"
+      - "{{ ingress_out.stdout }}"

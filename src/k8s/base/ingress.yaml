@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  namespace: app
+  labels:
+    app.kubernetes.io/part-of: do11
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - do11.realmi.jumpingcrab.com
+      secretName: wildcard-realmi-tls
+  rules:
+    - host: do11.realmi.jumpingcrab.com
+      http:
+        paths:
+          - path: /api/v1/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: session-service
+                port:
+                  number: 8081
+          - path: /api/v1/gateway
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8087

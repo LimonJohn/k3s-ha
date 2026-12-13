@@ -1,0 +1,11 @@
+---
+- name: Check k3s uninstall script
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s-uninstall.sh
+  register: k3s_uninstall_script
+
+- name: Uninstall k3s
+  ansible.builtin.command:
+    argv: [/usr/local/bin/k3s-uninstall.sh]
+  when: k3s_uninstall_script.stat.exists
+  changed_when: true

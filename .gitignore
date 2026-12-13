@@ -1,0 +1,31 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+kubeconfig
+*kubeconfig*
+src/ansible/inventory.yml
+src/ansible/group_vars/all.local.yml
+src/k8s/infra/cert-manager/acme-dns-secret.yaml
+
+# OpenTofu
+src/opentofu/.terraform/
+src/opentofu/*.tfstate
+src/opentofu/*.tfstate.*
+src/opentofu/*.tfplan
+src/opentofu/inventory.yml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Java / Maven
+**/target/
+
+# OS
+.DS_Store
+Thumbs.db

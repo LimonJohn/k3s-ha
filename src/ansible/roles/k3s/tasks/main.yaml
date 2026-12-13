@@ -1,0 +1,22 @@
+---
+# Установка HA k3s. Запускается в play: hosts: k3s_cluster, serial: 1,
+# чтобы первый сервер успел подняться до подключения остальных.
+- name: Validate
+  ansible.builtin.import_tasks: validation.yaml
+
+- name: Install first server
+  ansible.builtin.import_tasks: server.yaml
+  when: inventory_hostname == k3s_first_server
+
+- name: Join remaining servers
+  ansible.builtin.import_tasks: join.yaml
+  when: inventory_hostname != k3s_first_server
+
+- name: Registry mirrors
+  ansible.builtin.import_tasks: registries.yaml
+
+- name: AppArmor drop-in
+  ansible.builtin.import_tasks: apparmor.yaml
+
+- name: Postinstall
+  ansible.builtin.import_tasks: postinstall.yaml

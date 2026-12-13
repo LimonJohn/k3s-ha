@@ -1,0 +1,6 @@
+---
+- name: Uninstall Prometheus Operator
+  ansible.builtin.command:
+    argv: [helm, uninstall, kube-prometheus-stack, --namespace, "{{ monitoring_namespace }}"]
+  changed_when: true
+  failed_when: false

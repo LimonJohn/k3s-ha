@@ -1,0 +1,14 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-realmi
+  namespace: app
+  labels:
+    app.kubernetes.io/part-of: do11
+spec:
+  secretName: wildcard-realmi-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - "*.realmi.jumpingcrab.com"

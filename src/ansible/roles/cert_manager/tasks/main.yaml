@@ -1,0 +1,72 @@
+---
+- name: Add cert-manager helm repository
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - add
+      - jetstack
+      - https://charts.jetstack.io
+  register: repo_add
+  failed_when:
+    - repo_add.rc != 0
+    - '"already exists" not in repo_add.stderr'
+  changed_when: repo_add.rc == 0
+
+- name: Install cert-manager
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - cert-manager
+      - jetstack/cert-manager
+      - --namespace
+      - "{{ cert_manager_namespace }}"
+      - --create-namespace
+      - --version
+      - "{{ cert_manager_chart_version }}"
+      - --values
+      - "{{ k8s_root }}/infra/cert-manager/values.yaml"
+      - --wait
+      - --timeout
+      - "{{ helm_timeout }}"
+  changed_when: true
+
+- name: Check acme-dns credentials manifest
+  ansible.builtin.stat:
+    path: "{{ k8s_root }}/infra/cert-manager/acme-dns-secret.yaml"
+  register: acme_secret
+
+- name: Require acme-dns credentials
+  ansible.builtin.fail:
+    msg: >-
+      Нет {{ k8s_root }}/infra/cert-manager/acme-dns-secret.yaml.
+      Запусти src/scripts/acme-dns-register.sh на Debian и повтори sync.
+  when: not acme_secret.stat.exists
+
+# ClusterIssuer читает accountSecretRef из namespace cert-manager,
+# а не из namespace Certificate.
+- name: Apply acme-dns credentials
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, "{{ k8s_root }}/infra/cert-manager/acme-dns-secret.yaml"]
+  register: acme_apply
+  changed_when: "'configured' in acme_apply.stdout or 'created' in acme_apply.stdout"
+
+- name: Apply Let's Encrypt ClusterIssuer
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, "{{ k8s_root }}/infra/cert-manager/clusterissuer.yaml"]
+  register: issuer_apply
+  changed_when: "'configured' in issuer_apply.stdout or 'created' in issuer_apply.stdout"
+
+- name: Wait for cert-manager webhook
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - wait
+      - --for=condition=Available
+      - deployment/cert-manager-webhook
+      - --namespace
+      - "{{ cert_manager_namespace }}"
+      - --timeout=180s
+  changed_when: false

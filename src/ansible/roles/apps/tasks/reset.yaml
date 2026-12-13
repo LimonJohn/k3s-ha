@@ -1,0 +1,16 @@
+---
+- name: Delete application manifests
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - delete
+      - -k
+      - "{{ k8s_root }}/overlays/do11"
+      - --ignore-not-found
+  changed_when: true
+
+- name: Delete application namespace
+  ansible.builtin.command:
+    argv: [kubectl, delete, namespace, app, --ignore-not-found]
+  changed_when: true
+  failed_when: false

@@ -1,0 +1,11 @@
+---
+# Факты собраны под become, поэтому ansible_facts.user_id = root.
+# Владелец файлов и член групп — пользователь SSH-подключения.
+hypervisor_user: "{{ ansible_user }}"
+hypervisor_home: "/home/{{ ansible_user }}"
+libvirt_provider_version: "0.9.9"
+libvirt_provider_binary: "terraform-provider-libvirt_v{{ libvirt_provider_version }}"
+tofu_plugin_mirror: "{{ do11_root }}/.local/share/opentofu/plugins"
+libvirt_provider_mirror: >-
+  {{ tofu_plugin_mirror }}/registry.opentofu.org/dmacvicar/libvirt/{{
+  libvirt_provider_version }}/linux_amd64

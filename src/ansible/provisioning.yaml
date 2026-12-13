@@ -1,0 +1,86 @@
+---
+# Полный порядок с нуля. Каждый этап отдельно через --tags.
+#   --tags hypervisor | nodes | k3s | platform | apps
+- name: Hypervisor
+  hosts: hypervisor
+  become: true
+  gather_facts: true
+  roles:
+    - hypervisor
+  tags: [hypervisor]
+
+- name: Node prep
+  hosts: k3s_cluster
+  become: true
+  gather_facts: true
+  roles:
+    - node
+  tags: [nodes]
+
+- name: k3s HA
+  hosts: k3s_cluster
+  become: true
+  gather_facts: true
+  serial: 1
+  roles:
+    - k3s
+  tags: [k3s]
+
+- name: Kubeconfig
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  tasks:
+    - name: Install kubeconfig on hypervisor
+      ansible.builtin.include_role:
+        name: k3s
+        tasks_from: kubeconfig
+  tags: [k3s]
+
+- name: MetalLB
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  roles:
+    - metallb
+  tags: [platform]
+
+- name: ingress-nginx
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  roles:
+    - ingress_nginx
+  tags: [platform]
+
+- name: cert-manager
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  roles:
+    - cert_manager
+  tags: [platform, cert_manager]
+
+- name: Registry
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  roles:
+    - registry
+  tags: [platform]
+
+- name: Monitoring
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  roles:
+    - monitoring
+  tags: [platform]
+
+- name: Applications
+  hosts: hypervisor
+  become: false
+  gather_facts: false
+  roles:
+    - apps
+  tags: [apps]

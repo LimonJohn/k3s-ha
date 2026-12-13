@@ -1,0 +1,23 @@
+---
+# Ubuntu 26.04 грузит cri-containerd.apparmor.d, который запрещает signal
+# между процессами контейнера. Postgres, RabbitMQ и nginx не могут
+# перезагружаться/делать checkpoint. Отключаем профиль для CRI через
+# штатный drop-in containerd.
+- name: Ensure containerd drop-in directory
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write AppArmor drop-in
+  ansible.builtin.copy:
+    dest: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/99-do11-apparmor.toml
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [plugins.'io.containerd.cri.v1.runtime']
+        disable_apparmor = true
+  notify: Restart k3s

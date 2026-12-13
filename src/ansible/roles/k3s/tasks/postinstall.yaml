@@ -1,0 +1,19 @@
+---
+- name: Flush handlers before waiting for node
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for node to become Ready
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - wait
+      - --for=condition=Ready
+      - "node/{{ inventory_hostname }}"
+      - --timeout=300s
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: node_wait
+  retries: 30
+  delay: 10
+  until: node_wait.rc == 0
+  changed_when: false

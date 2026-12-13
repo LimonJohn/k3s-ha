@@ -1,0 +1,21 @@
+all:
+  children:
+    hypervisor:
+      hosts:
+        do11-hypervisor:
+          ansible_host: ${hypervisor_host}
+          ansible_port: ${hypervisor_port}
+          ansible_user: ${hypervisor_user}
+          ansible_ssh_private_key_file: ${ssh_private_key_path}
+    k3s_cluster:
+      hosts:
+%{ for node in nodes ~}
+        ${node.name}:
+          ansible_host: ${node.ip}
+%{ endfor ~}
+      vars:
+        ansible_user: ${ansible_user}
+        ansible_ssh_private_key_file: ${ssh_private_key_path}
+        ansible_ssh_common_args: >-
+          -o ProxyJump=do11-hypervisor
+          -o StrictHostKeyChecking=accept-new

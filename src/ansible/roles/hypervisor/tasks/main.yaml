@@ -1,0 +1,336 @@
+---
+- name: Validate
+  ansible.builtin.import_tasks: validation.yaml
+
+- name: Install hypervisor packages
+  ansible.builtin.apt:
+    name: "{{ hypervisor_packages }}"
+    state: present
+
+- name: Enable libvirt daemon
+  ansible.builtin.systemd:
+    name: libvirtd
+    enabled: true
+    state: started
+  failed_when: false
+
+- name: Enable modular libvirt sockets when libvirtd unit is absent
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - virtqemud.socket
+    - virtnetworkd.socket
+  failed_when: false
+
+- name: Add hypervisor user to libvirt and docker groups
+  ansible.builtin.user:
+    name: "{{ hypervisor_user }}"
+    groups:
+      - libvirt
+      - docker
+    append: true
+
+- name: Ensure docker service is enabled and started
+  ansible.builtin.service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Configure Docker insecure registry
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+    content: |
+      {
+        "insecure-registries": ["{{ k3s_registry_endpoint }}"]
+      }
+  notify: Restart docker
+
+- name: Read default libvirt pool
+  ansible.builtin.command:
+    argv: [virsh, pool-info, default]
+  register: libvirt_pool
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Define default libvirt pool
+  ansible.builtin.command:
+    argv:
+      - virsh
+      - pool-define-as
+      - default
+      - dir
+      - --target
+      - /var/lib/libvirt/images
+  when: libvirt_pool.rc != 0
+  changed_when: true
+
+- name: Build default libvirt pool
+  ansible.builtin.command:
+    argv: [virsh, pool-build, default]
+  when: libvirt_pool.rc != 0
+  changed_when: true
+
+- name: Start default libvirt pool
+  ansible.builtin.command:
+    argv: [virsh, pool-start, default]
+  when: libvirt_pool.rc != 0
+  changed_when: true
+
+- name: Autostart default libvirt pool
+  ansible.builtin.command:
+    argv: [virsh, pool-autostart, default]
+  when: libvirt_pool.rc != 0
+  changed_when: true
+
+- name: Create DO11 working directory
+  ansible.builtin.file:
+    path: "{{ do11_root }}"
+    state: directory
+    owner: "{{ hypervisor_user }}"
+    group: "{{ hypervisor_user }}"
+    mode: "0755"
+
+- name: Create keys directory
+  ansible.builtin.file:
+    path: "{{ do11_root }}/keys"
+    state: directory
+    owner: "{{ hypervisor_user }}"
+    group: "{{ hypervisor_user }}"
+    mode: "0700"
+
+# Прошлый запуск мог создать каталоги от root: факты собраны под become.
+- name: Repair ownership of existing DO11 tree
+  ansible.builtin.file:
+    path: "{{ do11_root }}"
+    state: directory
+    owner: "{{ hypervisor_user }}"
+    group: "{{ hypervisor_user }}"
+    recurse: true
+
+- name: Read official kubectl checksum
+  ansible.builtin.uri:
+    url: "https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl.sha256"
+    return_content: true
+  register: kubectl_sha
+  changed_when: false
+  retries: 10
+  delay: 5
+  until: kubectl_sha.status == 200
+
+- name: Install kubectl
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl"
+    dest: "{{ kubectl_bin_path }}"
+    mode: "0755"
+    owner: root
+    group: root
+    checksum: "sha256:{{ kubectl_sha.content | trim }}"
+  register: kubectl_dl
+  retries: 10
+  delay: 5
+  until: kubectl_dl is succeeded
+
+- name: Read official helm checksum
+  ansible.builtin.uri:
+    url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz.sha256sum"
+    return_content: true
+  register: helm_sha
+  changed_when: false
+  retries: 10
+  delay: 5
+  until: helm_sha.status == 200
+
+- name: Download helm archive
+  ansible.builtin.get_url:
+    url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+    dest: "/tmp/helm-{{ helm_version }}.tar.gz"
+    mode: "0644"
+    checksum: "sha256:{{ (helm_sha.content | trim | split(' ') | first) }}"
+  register: helm_dl
+  retries: 10
+  delay: 5
+  until: helm_dl is succeeded
+
+- name: Unpack helm
+  ansible.builtin.unarchive:
+    src: "/tmp/helm-{{ helm_version }}.tar.gz"
+    dest: /tmp
+    remote_src: true
+    creates: /tmp/linux-amd64/helm
+
+- name: Install helm binary
+  ansible.builtin.copy:
+    src: /tmp/linux-amd64/helm
+    dest: "{{ helm_bin_path }}"
+    mode: "0755"
+    owner: root
+    group: root
+    remote_src: true
+
+- name: Read OpenTofu checksums
+  ansible.builtin.uri:
+    url: >-
+      https://github.com/opentofu/opentofu/releases/download/v{{ tofu_version
+      }}/tofu_{{ tofu_version }}_SHA256SUMS
+    return_content: true
+  register: tofu_sums
+  changed_when: false
+  retries: 10
+  delay: 5
+  until: tofu_sums.status == 200
+
+- name: Download OpenTofu archive
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/opentofu/opentofu/releases/download/v{{ tofu_version
+      }}/tofu_{{ tofu_version }}_linux_amd64.zip
+    dest: /tmp/tofu.zip
+    mode: "0644"
+    checksum: >-
+      sha256:{{ (tofu_sums.content.splitlines()
+      | select('search', 'tofu_' ~ tofu_version ~ '_linux_amd64.zip')
+      | first).split(' ') | first }}
+  register: tofu_dl
+  retries: 10
+  delay: 5
+  until: tofu_dl is succeeded
+
+- name: Create OpenTofu unpack directory
+  ansible.builtin.file:
+    path: /tmp/tofu-unpack
+    state: directory
+    mode: "0755"
+
+- name: Unpack OpenTofu
+  ansible.builtin.unarchive:
+    src: /tmp/tofu.zip
+    dest: /tmp/tofu-unpack
+    remote_src: true
+    creates: /tmp/tofu-unpack/tofu
+
+- name: Install OpenTofu binary
+  ansible.builtin.copy:
+    src: /tmp/tofu-unpack/tofu
+    dest: "{{ tofu_bin_path }}"
+    mode: "0755"
+    owner: root
+    group: root
+    remote_src: true
+
+# registry.opentofu.org отдаёт 403 в этом регионе, поэтому провайдер
+# ставится из GitHub release в filesystem mirror.
+- name: Read libvirt provider checksums
+  ansible.builtin.uri:
+    url: >-
+      https://github.com/dmacvicar/terraform-provider-libvirt/releases/download/v{{ libvirt_provider_version
+      }}/terraform-provider-libvirt_{{ libvirt_provider_version }}_SHA256SUMS
+    return_content: true
+  register: libvirt_sums
+  changed_when: false
+
+- name: Download libvirt provider
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/dmacvicar/terraform-provider-libvirt/releases/download/v{{ libvirt_provider_version
+      }}/terraform-provider-libvirt_{{ libvirt_provider_version }}_linux_amd64.zip
+    dest: /tmp/terraform-provider-libvirt.zip
+    mode: "0644"
+    checksum: >-
+      sha256:{{ (libvirt_sums.content.splitlines()
+      | select('search', 'linux_amd64.zip')
+      | first).split(' ') | first }}
+
+- name: Create libvirt provider unpack directory
+  ansible.builtin.file:
+    path: /tmp/libvirt-provider
+    state: directory
+    mode: "0755"
+
+- name: Unpack libvirt provider
+  ansible.builtin.unarchive:
+    src: /tmp/terraform-provider-libvirt.zip
+    dest: /tmp/libvirt-provider
+    remote_src: true
+    creates: "/tmp/libvirt-provider/{{ libvirt_provider_binary }}"
+
+- name: Create OpenTofu provider mirror directory
+  ansible.builtin.file:
+    path: "{{ libvirt_provider_mirror }}"
+    state: directory
+    owner: "{{ hypervisor_user }}"
+    group: "{{ hypervisor_user }}"
+    mode: "0755"
+
+- name: Install libvirt provider into mirror
+  ansible.builtin.copy:
+    src: "/tmp/libvirt-provider/{{ libvirt_provider_binary }}"
+    dest: "{{ libvirt_provider_mirror }}/{{ libvirt_provider_binary }}"
+    mode: "0755"
+    owner: "{{ hypervisor_user }}"
+    group: "{{ hypervisor_user }}"
+    remote_src: true
+
+- name: Configure OpenTofu filesystem mirror
+  ansible.builtin.copy:
+    dest: "{{ hypervisor_home }}/.tofurc"
+    mode: "0600"
+    owner: "{{ hypervisor_user }}"
+    group: "{{ hypervisor_user }}"
+    content: |
+      provider_installation {
+        filesystem_mirror {
+          path = "{{ tofu_plugin_mirror }}"
+        }
+        direct {
+          exclude = ["registry.opentofu.org/dmacvicar/libvirt"]
+        }
+      }
+
+- name: Install newman
+  ansible.builtin.command:
+    argv:
+      - npm
+      - install
+      - --global
+      - "newman@{{ newman_version }}"
+    creates: /usr/local/bin/newman
+
+- name: Read kubectl version
+  ansible.builtin.command:
+    argv: ["{{ kubectl_bin_path }}", version, --client]
+  register: kubectl_version_out
+  changed_when: false
+  check_mode: false
+
+- name: Read helm version
+  ansible.builtin.command:
+    argv: ["{{ helm_bin_path }}", version, --short]
+  register: helm_version_out
+  changed_when: false
+  check_mode: false
+
+- name: Read OpenTofu version
+  ansible.builtin.command:
+    argv: ["{{ tofu_bin_path }}", version]
+  register: tofu_version_out
+  changed_when: false
+  check_mode: false
+
+- name: Read newman version
+  ansible.builtin.command:
+    argv: [newman, --version]
+  register: newman_version_out
+  changed_when: false
+  check_mode: false
+
+- name: Show installed versions
+  ansible.builtin.debug:
+    msg:
+      - "{{ kubectl_version_out.stdout }}"
+      - "{{ helm_version_out.stdout }}"
+      - "{{ tofu_version_out.stdout_lines | first }}"
+      - "newman {{ newman_version_out.stdout }}"
