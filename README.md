@@ -11,15 +11,20 @@ This is a portfolio lab. It is close to a production setup in structure, but it 
 ```mermaid
 flowchart TD
     A[Control node<br/>Ansible, kubectl, newman] --> B[Hypervisor<br/>libvirt, OpenTofu]
-    B --> C[k3s-1<br/>server + etcd]
-    B --> D[k3s-2<br/>server + etcd]
-    B --> E[k3s-3<br/>server + etcd]
-    C --> F[MetalLB]
-    F --> G[ingress-nginx]
-    G --> H[Demo application<br/>7 Java services + PostgreSQL + RabbitMQ]
-    C --> I[cert-manager<br/>wildcard TLS]
-    C --> J[Local registry]
-    C --> K[kube-prometheus-stack]
+    B --> C[HA k3s cluster<br/>3 server nodes + embedded etcd]
+    A -.->|kubectl / newman| C
+    C --> D[MetalLB<br/>L2 advertisement]
+    D --> E[ingress-nginx<br/>LoadBalancer]
+    E -->|/api/v1/auth| F[session-service]
+    E -->|/api/v1/gateway| G[gateway-service]
+    G --> H[hotel, booking, payment, loyalty, report]
+    F --> I[PostgreSQL]
+    H --> I
+    H --> J[RabbitMQ]
+    C --> K[cert-manager<br/>wildcard TLS]
+    K -.-> E
+    C --> L[Local registry<br/>k3s-1:30500]
+    C --> M[kube-prometheus-stack<br/>Prometheus Operator]
 ```
 
 The cluster uses three `server` nodes with embedded etcd. Traefik and ServiceLB are disabled: ingress-nginx handles HTTP, MetalLB provides LoadBalancer addresses, and cert-manager issues a wildcard certificate through DNS-01 with acme-dns.
@@ -36,7 +41,7 @@ The cluster uses three `server` nodes with embedded etcd. Traefik and ServiceLB 
 | Ingress | ingress-nginx 4.15.1 |
 | TLS | cert-manager 1.21.3, acme-dns, Let's Encrypt |
 | Packaging | Kustomize, Helm |
-| Registry | registry:2 |
+| Registry | registry:2.8.3 |
 | Monitoring | kube-prometheus-stack 93.2.2 |
 | Application | 7 Java services, PostgreSQL, RabbitMQ |
 | Tests | newman/Postman end-to-end integration |
@@ -48,7 +53,7 @@ The cluster uses three `server` nodes with embedded etcd. Traefik and ServiceLB 
 - MetalLB assigns an external IP in L2 mode.
 - ingress-nginx exposes the application.
 - cert-manager issues a wildcard TLS certificate.
-- Prometheus Operator collects cluster and application metrics.
+- Prometheus Operator collects Kubernetes object and node metrics.
 - newman: 5 requests, 5 assertions, 0 failures.
 - The Postman collection is an end-to-end integration suite: authentication, hotel catalogue, booking and loyalty.
 
@@ -150,7 +155,7 @@ make reset
 - Kustomize base and `do11` overlay for seven Java services, PostgreSQL, RabbitMQ, ingress and certificate.
 - Local Docker registry, image build scripts and containerd registry configuration.
 - cert-manager wildcard certificate through DNS-01 and acme-dns.
-- kube-prometheus-stack for cluster and application metrics.
+- kube-prometheus-stack for Kubernetes object and node metrics.
 - newman end-to-end integration tests and a detailed build report.
 
 ## Problems and solutions

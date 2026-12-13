@@ -11,15 +11,20 @@
 ```mermaid
 flowchart TD
     A[Control node<br/>Ansible, kubectl, newman] --> B[Hypervisor<br/>libvirt, OpenTofu]
-    B --> C[k3s-1<br/>server + etcd]
-    B --> D[k3s-2<br/>server + etcd]
-    B --> E[k3s-3<br/>server + etcd]
-    C --> F[MetalLB]
-    F --> G[ingress-nginx]
-    G --> H[Demo application<br/>7 Java services + PostgreSQL + RabbitMQ]
-    C --> I[cert-manager<br/>wildcard TLS]
-    C --> J[Local registry]
-    C --> K[kube-prometheus-stack]
+    B --> C[HA-кластер k3s<br/>3 server-узла + встроенный etcd]
+    A -.->|kubectl / newman| C
+    C --> D[MetalLB<br/>анонс в L2]
+    D --> E[ingress-nginx<br/>LoadBalancer]
+    E -->|/api/v1/auth| F[session-service]
+    E -->|/api/v1/gateway| G[gateway-service]
+    G --> H[hotel, booking, payment, loyalty, report]
+    F --> I[PostgreSQL]
+    H --> I
+    H --> J[RabbitMQ]
+    C --> K[cert-manager<br/>wildcard TLS]
+    K -.-> E
+    C --> L[Локальный registry<br/>k3s-1:30500]
+    C --> M[kube-prometheus-stack<br/>Prometheus Operator]
 ```
 
 Кластер состоит из трёх узлов `server` со встроенным etcd. Traefik и ServiceLB отключены: HTTP-трафик обслуживает ingress-nginx, MetalLB предоставляет адреса типа LoadBalancer, а cert-manager выпускает wildcard-сертификат по DNS-01 через acme-dns.
@@ -36,7 +41,7 @@ flowchart TD
 | Ingress | ingress-nginx 4.15.1 |
 | TLS | cert-manager 1.21.3, acme-dns, Let's Encrypt |
 | Упаковка манифестов | Kustomize, Helm |
-| Реестр образов | registry:2 |
+| Реестр образов | registry:2.8.3 |
 | Мониторинг | kube-prometheus-stack 93.2.2 |
 | Приложение | 7 Java-сервисов, PostgreSQL, RabbitMQ |
 | Тесты | newman/Postman, e2e-интеграция |
@@ -48,7 +53,7 @@ flowchart TD
 - MetalLB назначает внешний IP в режиме L2.
 - Приложение доступно через ingress-nginx.
 - cert-manager выпускает wildcard-сертификат TLS.
-- Prometheus Operator собирает метрики кластера и приложения.
+- Prometheus Operator собирает метрики объектов Kubernetes и узлов.
 - newman: 5 запросов, 5 проверок, 0 ошибок.
 - Коллекция Postman — набор end-to-end интеграционных тестов: аутентификация, каталог отелей, бронирование и программа лояльности.
 
@@ -150,7 +155,7 @@ make reset
 - Базовый слой и overlay `do11` Kustomize для семи Java-сервисов, PostgreSQL, RabbitMQ, ingress и сертификата.
 - Локальный реестр образов Docker, скрипты сборки и настройка containerd для работы с ним.
 - Выпуск wildcard-сертификата в cert-manager по DNS-01 через acme-dns.
-- kube-prometheus-stack для метрик кластера и приложения.
+- kube-prometheus-stack для метрик объектов Kubernetes и узлов.
 - Интеграционные e2e-тесты newman и подробный отчёт о сборке.
 
 ## Проблемы и решения
