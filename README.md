@@ -67,6 +67,8 @@ The gateway is the API entry point for the rest of the application. Actual downs
 | PostgreSQL | session-service, hotel-service, booking-service, payment-service, loyalty-service, report-service |
 | RabbitMQ | booking-service publishes booking statistics; report-service consumes them |
 
+RabbitMQ is used only for asynchronous booking statistics. `booking-service` publishes to the durable fanout exchange `messagequeue-exchange`; `report-service` consumes from the bound queue `messagequeue` and stores the statistics in PostgreSQL.
+
 MetalLB provides the ingress address, and cert-manager provides the TLS certificate.
 
 ### Component placement

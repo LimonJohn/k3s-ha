@@ -67,6 +67,8 @@ Gateway — точка входа в API для остального прило�
 | PostgreSQL | session-service, hotel-service, booking-service, payment-service, loyalty-service, report-service |
 | RabbitMQ | booking-service публикует статистику бронирований; report-service её получает |
 
+RabbitMQ используется только для асинхронной передачи статистики бронирований. `booking-service` публикует сообщения в durable fanout exchange `messagequeue-exchange`, `report-service` читает их из очереди `messagequeue` и сохраняет статистику в PostgreSQL.
+
 MetalLB выдаёт адрес ingress, cert-manager — TLS-сертификат.
 
 ### Размещение компонентов
