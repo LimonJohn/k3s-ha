@@ -15,11 +15,13 @@ flowchart TB
     subgraph WS[Workstation]
         direction LR
         C[Debian WSL<br/>Ansible, newman]
-        H[Ubuntu WSL<br/>libvirt, OpenTofu<br/>kubectl, Helm, Docker]
-    end
-
-    subgraph NET[libvirt network 192.168.123.0/24]
-        K[3 × k3s server nodes<br/>embedded etcd]
+        subgraph HV[Ubuntu WSL hypervisor]
+            direction TB
+            H[libvirt/QEMU<br/>OpenTofu, kubectl, Helm, Docker]
+            subgraph NET[libvirt network 192.168.123.0/24]
+                K[3 × k3s server nodes<br/>embedded etcd]
+            end
+        end
     end
 
     C -->|SSH| H
@@ -28,7 +30,7 @@ flowchart TB
     H -.->|kubectl / Helm| K
 ```
 
-The control node runs Ansible and newman. The hypervisor runs libvirt, OpenTofu, kubectl, Helm and Docker; it creates the VMs with OpenTofu and manages the cluster with kubectl and Helm. Ansible reaches the hypervisor over SSH and the cluster nodes through a ProxyJump.
+The control node and hypervisor are two WSL distributions on the same workstation. The hypervisor hosts the libvirt network and all three cluster VMs; the cluster is not a separate host.
 
 ### Request path
 
@@ -111,7 +113,7 @@ The cluster uses three `server` nodes with embedded etcd. Traefik and ServiceLB 
 - cert-manager issues a wildcard TLS certificate.
 - Prometheus Operator collects Kubernetes object and node metrics.
 - newman: 5 requests, 5 assertions, 0 failures.
-- The Postman collection is an end-to-end integration suite: authentication, hotel catalogue, booking and loyalty.
+- The Postman collection is an end-to-end integration suite: authentication, hotel catalogue, booking and loyalty. It does not cover report endpoints or RabbitMQ statistics directly; payment is exercised through the booking flow.
 
 ## Repository layout
 

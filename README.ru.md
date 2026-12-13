@@ -15,11 +15,13 @@ flowchart TB
     subgraph WS[Workstation]
         direction LR
         C[Debian WSL<br/>Ansible, newman]
-        H[Ubuntu WSL<br/>libvirt, OpenTofu<br/>kubectl, Helm, Docker]
-    end
-
-    subgraph NET[сеть libvirt 192.168.123.0/24]
-        K[3 × k3s server-узла<br/>встроенный etcd]
+        subgraph HV[Ubuntu WSL, гипервизор]
+            direction TB
+            H[libvirt/QEMU<br/>OpenTofu, kubectl, Helm, Docker]
+            subgraph NET[сеть libvirt 192.168.123.0/24]
+                K[3 × k3s server-узла<br/>встроенный etcd]
+            end
+        end
     end
 
     C -->|SSH| H
@@ -28,7 +30,7 @@ flowchart TB
     H -.->|kubectl / Helm| K
 ```
 
-На control node работают Ansible и newman. На гипервизоре — libvirt, OpenTofu, kubectl, Helm и Docker: OpenTofu создаёт VM, kubectl и Helm управляют кластером. Ansible подключается к гипервизору по SSH, а к узлам кластера — через ProxyJump.
+Control node и гипервизор — два WSL-дистрибутива на одной рабочей машине. Гипервизор содержит сеть libvirt и все три VM кластера; кластер не является отдельным хостом.
 
 ### Путь запроса
 
@@ -111,7 +113,7 @@ MetalLB выдаёт адрес ingress, cert-manager — TLS-сертифика
 - cert-manager выпускает wildcard-сертификат TLS.
 - Prometheus Operator собирает метрики объектов Kubernetes и узлов.
 - newman: 5 запросов, 5 проверок, 0 ошибок.
-- Коллекция Postman — набор end-to-end интеграционных тестов: аутентификация, каталог отелей, бронирование и программа лояльности.
+- Коллекция Postman — набор end-to-end интеграционных тестов: аутентификация, каталог отелей, бронирование и программа лояльности. Отчёты и статистику RabbitMQ она напрямую не проверяет; payment участвует в сценарии бронирования.
 
 ## Структура репозитория
 
