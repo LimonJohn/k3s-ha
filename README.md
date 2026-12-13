@@ -8,24 +8,57 @@ This is a portfolio lab. It is close to a production setup in structure, but it 
 
 ## Architecture
 
+### Infrastructure and management
+
 ```mermaid
-flowchart TD
-    A[Control node<br/>Ansible, kubectl, newman] --> B[Hypervisor<br/>libvirt, OpenTofu]
-    B --> C[HA k3s cluster<br/>3 server nodes + embedded etcd]
-    A -.->|kubectl / newman| C
-    C --> D[MetalLB<br/>L2 advertisement]
-    D --> E[ingress-nginx<br/>LoadBalancer]
-    E -->|/api/v1/auth| F[session-service]
-    E -->|/api/v1/gateway| G[gateway-service]
-    G --> H[hotel, booking, payment, loyalty, report]
-    F --> I[PostgreSQL]
-    H --> I
-    H --> J[RabbitMQ]
-    C --> K[cert-manager<br/>wildcard TLS]
-    K -.-> E
-    C --> L[Local registry<br/>k3s-1:30500]
-    C --> M[kube-prometheus-stack<br/>Prometheus Operator]
+flowchart TB
+    subgraph WS[Workstation]
+        direction LR
+        C[Debian WSL<br/>Ansible, newman]
+        H[Ubuntu WSL<br/>libvirt, OpenTofu<br/>kubectl, Helm, Docker]
+    end
+
+    subgraph NET[libvirt network 192.168.123.0/24]
+        K[3 × k3s server nodes<br/>embedded etcd]
+    end
+
+    C -->|SSH| H
+    C -.->|SSH via ProxyJump| K
+    H -->|OpenTofu| K
+    H -.->|kubectl / Helm| K
 ```
+
+The control node runs Ansible and newman. The hypervisor runs libvirt, OpenTofu, kubectl, Helm and Docker; it creates the VMs with OpenTofu and manages the cluster with kubectl and Helm. Ansible reaches the hypervisor over SSH and the cluster nodes through a ProxyJump.
+
+### Request path
+
+```mermaid
+flowchart LR
+    N[newman / external client] -->|HTTPS| V[VPS relay<br/>optional]
+    V -.->|SSH reverse tunnel| I[ingress-nginx]
+
+    I -->|/api/v1/auth| S[session-service]
+    I -->|/api/v1/gateway| G[gateway-service]
+    G --> H[hotel, booking, payment, loyalty, report]
+
+    S --> P[(PostgreSQL)]
+    H --> P
+    H --> R[(RabbitMQ)]
+```
+
+External clients and newman reach the application through the optional VPS relay. Ingress routes authentication to `session-service` and gateway traffic to `gateway-service`; the gateway calls the remaining services. The services use PostgreSQL and RabbitMQ. MetalLB provides the ingress address, and cert-manager provides the TLS certificate.
+
+### Component placement
+
+| Component | Placement |
+|---|---|
+| Control node | Debian WSL: Ansible, newman |
+| Hypervisor | Ubuntu WSL: libvirt/QEMU, OpenTofu, kubectl, Helm, Docker |
+| k3s nodes | k3s-1, k3s-2, k3s-3; server + embedded etcd |
+| MetalLB, ingress-nginx, cert-manager, kube-prometheus-stack | Cluster-wide |
+| Local registry | k3s-1, NodePort 30500 |
+| Application | Cluster: 7 Java services, PostgreSQL, RabbitMQ |
+| VPS relay | Optional, public access |
 
 The cluster uses three `server` nodes with embedded etcd. Traefik and ServiceLB are disabled: ingress-nginx handles HTTP, MetalLB provides LoadBalancer addresses, and cert-manager issues a wildcard certificate through DNS-01 with acme-dns.
 

@@ -8,24 +8,57 @@
 
 ## Архитектура
 
+### Инфраструктура и управление
+
 ```mermaid
-flowchart TD
-    A[Control node<br/>Ansible, kubectl, newman] --> B[Hypervisor<br/>libvirt, OpenTofu]
-    B --> C[HA-кластер k3s<br/>3 server-узла + встроенный etcd]
-    A -.->|kubectl / newman| C
-    C --> D[MetalLB<br/>анонс в L2]
-    D --> E[ingress-nginx<br/>LoadBalancer]
-    E -->|/api/v1/auth| F[session-service]
-    E -->|/api/v1/gateway| G[gateway-service]
-    G --> H[hotel, booking, payment, loyalty, report]
-    F --> I[PostgreSQL]
-    H --> I
-    H --> J[RabbitMQ]
-    C --> K[cert-manager<br/>wildcard TLS]
-    K -.-> E
-    C --> L[Локальный registry<br/>k3s-1:30500]
-    C --> M[kube-prometheus-stack<br/>Prometheus Operator]
+flowchart TB
+    subgraph WS[Workstation]
+        direction LR
+        C[Debian WSL<br/>Ansible, newman]
+        H[Ubuntu WSL<br/>libvirt, OpenTofu<br/>kubectl, Helm, Docker]
+    end
+
+    subgraph NET[сеть libvirt 192.168.123.0/24]
+        K[3 × k3s server-узла<br/>встроенный etcd]
+    end
+
+    C -->|SSH| H
+    C -.->|SSH через ProxyJump| K
+    H -->|OpenTofu| K
+    H -.->|kubectl / Helm| K
 ```
+
+На control node работают Ansible и newman. На гипервизоре — libvirt, OpenTofu, kubectl, Helm и Docker: OpenTofu создаёт VM, kubectl и Helm управляют кластером. Ansible подключается к гипервизору по SSH, а к узлам кластера — через ProxyJump.
+
+### Путь запроса
+
+```mermaid
+flowchart LR
+    N[newman / внешний клиент] -->|HTTPS| V[VPS-релей<br/>необязательно]
+    V -.->|Обратный SSH-туннель| I[ingress-nginx]
+
+    I -->|/api/v1/auth| S[session-service]
+    I -->|/api/v1/gateway| G[gateway-service]
+    G --> H[hotel, booking, payment, loyalty, report]
+
+    S --> P[(PostgreSQL)]
+    H --> P
+    H --> R[(RabbitMQ)]
+```
+
+Внешние клиенты и newman попадают в приложение через необязательный VPS-релей. Ingress направляет аутентификацию в `session-service`, а трафик gateway — в `gateway-service`; gateway вызывает остальные сервисы. Сервисы используют PostgreSQL и RabbitMQ. MetalLB выдаёт адрес ingress, cert-manager — TLS-сертификат.
+
+### Размещение компонентов
+
+| Компонент | Где работает |
+|---|---|
+| Control node | Debian WSL: Ansible, newman |
+| Гипервизор | Ubuntu WSL: libvirt/QEMU, OpenTofu, kubectl, Helm, Docker |
+| Узлы k3s | k3s-1, k3s-2, k3s-3; server + встроенный etcd |
+| MetalLB, ingress-nginx, cert-manager, kube-prometheus-stack | В масштабе кластера |
+| Локальный registry | k3s-1, NodePort 30500 |
+| Приложение | Кластер: 7 Java-сервисов, PostgreSQL, RabbitMQ |
+| VPS-релей | Необязательно, публичный доступ |
 
 Кластер состоит из трёх узлов `server` со встроенным etcd. Traefik и ServiceLB отключены: HTTP-трафик обслуживает ingress-nginx, MetalLB предоставляет адреса типа LoadBalancer, а cert-manager выпускает wildcard-сертификат по DNS-01 через acme-dns.
 
