@@ -32,21 +32,42 @@ flowchart TB
 
 ### Путь запроса
 
+Внешние клиенты и newman попадают в приложение через необязательный VPS-релей. Ingress открывает только два пути:
+
 ```mermaid
 flowchart LR
     N[newman / внешний клиент] -->|HTTPS| V[VPS-релей<br/>необязательно]
     V -.->|Обратный SSH-туннель| I[ingress-nginx]
-
     I -->|/api/v1/auth| S[session-service]
     I -->|/api/v1/gateway| G[gateway-service]
-    G --> H[hotel, booking, payment, loyalty, report]
-
-    S --> P[(PostgreSQL)]
-    H --> P
-    H --> R[(RabbitMQ)]
 ```
 
-Внешние клиенты и newman попадают в приложение через необязательный VPS-релей. Ingress направляет аутентификацию в `session-service`, а трафик gateway — в `gateway-service`; gateway вызывает остальные сервисы. Сервисы используют PostgreSQL и RabbitMQ. MetalLB выдаёт адрес ingress, cert-manager — TLS-сертификат.
+| Путь ingress | Backend |
+|---|---|
+| `/api/v1/auth` | `session-service:8081` |
+| `/api/v1/gateway` | `gateway-service:8087` |
+
+Gateway — точка входа в API для остального приложения. Реальные вызовы между сервисами:
+
+| Вызывающий | Вызываемый | Назначение |
+|---|---|---|
+| gateway-service | session-service | Проверка токена и создание пользователя |
+| gateway-service | hotel-service | Каталог отелей |
+| gateway-service | booking-service | Бронирования и доступность номеров |
+| gateway-service | loyalty-service | Баланс программы лояльности |
+| gateway-service | report-service | Отчёты по бронированиям и загрузке |
+| booking-service | hotel-service | Данные об отелях и вместимости |
+| booking-service | payment-service | Платежи и возвраты |
+| booking-service | loyalty-service | Списание баланса |
+| booking-service | RabbitMQ | Публикация статистики бронирований |
+| report-service | RabbitMQ | Получение статистики бронирований |
+
+| Хранилище | Кем используется |
+|---|---|
+| PostgreSQL | session-service, hotel-service, booking-service, payment-service, loyalty-service, report-service |
+| RabbitMQ | booking-service публикует статистику бронирований; report-service её получает |
+
+MetalLB выдаёт адрес ingress, cert-manager — TLS-сертификат.
 
 ### Размещение компонентов
 

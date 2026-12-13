@@ -32,21 +32,42 @@ The control node runs Ansible and newman. The hypervisor runs libvirt, OpenTofu,
 
 ### Request path
 
+External clients and newman reach the application through the optional VPS relay. Ingress exposes only two paths:
+
 ```mermaid
 flowchart LR
     N[newman / external client] -->|HTTPS| V[VPS relay<br/>optional]
     V -.->|SSH reverse tunnel| I[ingress-nginx]
-
     I -->|/api/v1/auth| S[session-service]
     I -->|/api/v1/gateway| G[gateway-service]
-    G --> H[hotel, booking, payment, loyalty, report]
-
-    S --> P[(PostgreSQL)]
-    H --> P
-    H --> R[(RabbitMQ)]
 ```
 
-External clients and newman reach the application through the optional VPS relay. Ingress routes authentication to `session-service` and gateway traffic to `gateway-service`; the gateway calls the remaining services. The services use PostgreSQL and RabbitMQ. MetalLB provides the ingress address, and cert-manager provides the TLS certificate.
+| Ingress path | Backend |
+|---|---|
+| `/api/v1/auth` | `session-service:8081` |
+| `/api/v1/gateway` | `gateway-service:8087` |
+
+The gateway is the API entry point for the rest of the application. Actual downstream calls:
+
+| Caller | Callee | Purpose |
+|---|---|---|
+| gateway-service | session-service | Token validation and user creation |
+| gateway-service | hotel-service | Hotel catalogue |
+| gateway-service | booking-service | Bookings and room availability |
+| gateway-service | loyalty-service | Loyalty balance |
+| gateway-service | report-service | Booking and occupancy reports |
+| booking-service | hotel-service | Hotel data and room capacity |
+| booking-service | payment-service | Payments and refunds |
+| booking-service | loyalty-service | Balance charge |
+| booking-service | RabbitMQ | Publishes booking statistics |
+| report-service | RabbitMQ | Consumes booking statistics |
+
+| Data store | Used by |
+|---|---|
+| PostgreSQL | session-service, hotel-service, booking-service, payment-service, loyalty-service, report-service |
+| RabbitMQ | booking-service publishes booking statistics; report-service consumes them |
+
+MetalLB provides the ingress address, and cert-manager provides the TLS certificate.
 
 ### Component placement
 
